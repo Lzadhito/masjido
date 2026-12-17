@@ -1,4 +1,4 @@
-// Writes supabase/seed.sql from the cp1 sample data. Run: node scripts/gen-seed.ts
+// Writes supabase/seed.sql from the cp1 sample data. Run: pnpm seed
 // SAMPLE data only; cp7 replaces it with Byungchan's real list.
 import { writeFileSync } from "node:fs";
 import {

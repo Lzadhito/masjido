@@ -15,7 +15,8 @@
     "preview": "vite preview",
     "check": "biome check",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "seed": "node scripts/gen-seed.ts"
   },
   "dependencies": {
     "@solidjs/router": "^2.0.1",
