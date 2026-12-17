@@ -9,6 +9,9 @@ insert into public.staff (id, role, display_name) values
   ('00000000-0000-0000-0000-0000000000b1', 'moderator', 'Mod');
 insert into public.place_moderators values ('00000000-0000-0000-0000-0000000000b1', 'seoul-central-masjid');
 
+-- Masjid-only fields would block the category switches below (place-data-v2 rejects them on a musalla).
+update public.places set prayer_times = null, prayer_times_updated = null, ownership = null where id = 'seoul-central-masjid';
+
 -- Place trigger: unknown offers, misfit offers, repeats and order.
 update public.places set community = '{"offers":["parking","traveller-stay","nope","parking","womens-area"]}'
   where id = 'seoul-central-masjid';
@@ -57,7 +60,7 @@ update public.places set category_id = 'masjid' where id = 'seoul-central-masjid
 -- Moderator: reads, edits own place, cannot touch the list.
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}', true);
-select is((select count(*)::int from public.offers), 8, 'moderator reads the list');
+select is((select count(*)::int from public.offers), 9, 'moderator reads the list');
 select lives_ok($$update public.places set community = '{"offers":["wudu"]}' where id = 'seoul-central-masjid'$$, 'moderator ticks an offer on own place');
 select is((select community->'offers' from public.places where id = 'seoul-central-masjid'), '["wudu"]'::jsonb, 'saved');
 select throws_ok($$insert into public.offers (id, label) values ('x', '{"en":"X"}')$$, '42501', null, 'moderator cannot add an offer');

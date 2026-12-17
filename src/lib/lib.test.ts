@@ -21,11 +21,13 @@ describe("data", () => {
 			if (p.halal) expect(levelIds).toContain(p.halal);
 		}
 	});
-	it("gives no halal level to masjid and musalla", () => {
-		for (const p of places.filter((p) =>
-			["masjid", "musalla"].includes(p.category),
-		))
-			expect(p.halal).toBeUndefined();
+	it("gives a halal level only to categories that take one", () => {
+		for (const p of places)
+			if (!categories.find((c) => c.id === p.category)?.takesHalal)
+				expect(p.halal).toBeUndefined();
+	});
+	it("passes the validator", () => {
+		for (const p of places) expect(validate(p), p.id).toEqual({});
 	});
 	it("has ids that are unique", () => {
 		expect(new Set(places.map((p) => p.id)).size).toBe(places.length);
@@ -139,7 +141,13 @@ describe("database mapping", () => {
 				lat: p.lat,
 				lng: p.lng,
 				phone: p.phone ?? null,
-				hours: p.hours ?? null,
+				opening_hours: p.openingHours ?? null,
+				hours_note: p.hoursNote ?? null,
+				jumuah: p.jumuah ?? null,
+				prayer_times: p.prayerTimes ?? null,
+				prayer_times_updated: p.prayerTimesUpdated ?? null,
+				ownership: p.ownership ?? null,
+				station: p.station ?? null,
 				halal_level_id: p.halal ?? null,
 				access_notes: p.accessNotes ?? null,
 				verified_at: p.verified?.date ?? null,

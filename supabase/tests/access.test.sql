@@ -33,8 +33,8 @@ select throws_ok($$delete from public.categories where id = 'masjid'$$, '23503',
 set local role anon;
 select is((select count(*)::int from public.places), 41, 'visitor sees published places only (40 seeded + 1 test)');
 select is((select count(*)::int from public.places where id = 'hidden-test'), 0, 'visitor cannot see a hidden place');
-select is((select count(*)::int from public.categories), 4, 'visitor reads categories');
-select lives_ok($$update public.places set hours = 'visitor-edit'$$, 'visitor update attempt runs but touches nothing');
+select is((select count(*)::int from public.categories), 5, 'visitor reads categories');
+select lives_ok($$update public.places set phone = 'visitor-edit'$$, 'visitor update attempt runs but touches nothing');
 select throws_ok($$insert into public.categories (id, label) values ('z', '{"en":"Z"}')$$, '42501', null, 'visitor cannot write lists');
 select throws_ok($$select * from public.reports$$, '42501', null, 'visitor cannot read reports');
 select throws_ok($$select * from public.audit_log$$, '42501', null, 'visitor cannot read history');
@@ -55,9 +55,9 @@ select throws_ok($$insert into public.staff (id, role, display_name) values ('00
 
 -- Moderator.
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}', true);
-select lives_ok($$update public.places set hours = '09:00' where id = 'seoul-central-masjid'$$, 'moderator edits own place');
+select lives_ok($$update public.places set phone = '09:00' where id = 'seoul-central-masjid'$$, 'moderator edits own place');
 select is((select count(*)::int from public.audit_log where table_name = 'places' and row_id = 'seoul-central-masjid' and actor = '00000000-0000-0000-0000-0000000000b1'), 1, 'edit is recorded with the moderator');
-select lives_ok($$update public.places set hours = 'mod-edit' where id = 'busan-fatah-masjid'$$, 'moderator edit of another place runs but touches nothing');
+select lives_ok($$update public.places set phone = 'mod-edit' where id = 'busan-fatah-masjid'$$, 'moderator edit of another place runs but touches nothing');
 select lives_ok($$update public.staff set role = 'admin' where id = '00000000-0000-0000-0000-0000000000b1'$$, 'moderator self-promotion runs but touches nothing');
 
 select throws_ok($$insert into public.places (id, category_id, region_id, name, area, address, lat, lng)
@@ -65,7 +65,7 @@ select throws_ok($$insert into public.places (id, category_id, region_id, name, 
 
 -- Admin.
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
-select is((select count(*)::int from public.places where hours in ('visitor-edit', 'mod-edit')), 0, 'visitor and out-of-scope edits changed nothing');
+select is((select count(*)::int from public.places where phone in ('visitor-edit', 'mod-edit')), 0, 'visitor and out-of-scope edits changed nothing');
 select is((select role from public.staff where id = '00000000-0000-0000-0000-0000000000b1'), 'moderator', 'moderator role unchanged');
 select lives_ok($$update public.places set published = false where id = 'dongdaemun-masjid'$$, 'admin can hide a place');
 select is((select count(*)::int from public.audit_log where action = 'UPDATE' and row_id = 'dongdaemun-masjid'), 1, 'admin can read history');

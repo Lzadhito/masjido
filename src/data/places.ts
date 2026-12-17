@@ -5,7 +5,18 @@ export type Lang = "en" | "ko";
 /** Text per language; English is required, Korean falls back to English. */
 export type L = { en: string; ko?: string };
 
-export type Category = { id: string; label: L; order: number; color: string };
+export type Category = {
+	id: string;
+	label: L;
+	order: number;
+	color: string;
+	/** Explore chip this category falls under; masjid and musalla share "prayer". */
+	filterGroup: string;
+	/** Only these categories carry a halal level (restaurant, mart). */
+	takesHalal: boolean;
+};
+/** One chip on Explore, covering every category whose `filterGroup` is this id. */
+export type FilterGroup = { id: string; label: L; order: number };
 export type HalalLevel = { id: string; label: L; order: number };
 /** What a masjid or musalla offers; `categories` lists the place categories it applies to. */
 export type Offer = {
@@ -27,6 +38,19 @@ export type Community = {
 	contacts?: Contacts;
 };
 
+export const days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+export type Day = (typeof days)[number];
+/** "HH:MM" start and end; an end before the start runs past midnight, "24:00" ends at midnight. */
+export type TimeRange = [string, string];
+/** "24h" = always open; otherwise ranges per weekday, and a missing day is closed. Read in Seoul time. */
+export type OpeningHours = "24h" | Partial<Record<Day, TimeRange[]>>;
+export const prayers = ["fajr", "dhuhr", "asr", "maghrib", "isha"] as const;
+export type Prayer = (typeof prayers)[number];
+/** The masjid's own times ("HH:MM"); a prayer left out falls back to the calculated time. */
+export type PrayerTimes = Partial<Record<Prayer, string>>;
+export const ownerships = ["waqf", "owned"] as const;
+export type Ownership = (typeof ownerships)[number];
+
 export type Place = {
 	id: string;
 	category: string;
@@ -38,7 +62,20 @@ export type Place = {
 	lat: number;
 	lng: number;
 	phone?: string;
-	hours?: string;
+	/** Structured hours for "Open now"; absent means unknown, not closed. */
+	openingHours?: OpeningHours;
+	/** Free text for exceptions ("Closed on Chuseok"). */
+	hoursNote?: L;
+	/** Masjid and musalla only; one entry per khutbah, in order. */
+	jumuah?: string[];
+	/** Masjid only: times typed by the masjid, overriding the calculated ones. */
+	prayerTimes?: PrayerTimes;
+	/** YYYY-MM-DD the masjid's times were last updated. */
+	prayerTimesUpdated?: string;
+	/** Masjid only. */
+	ownership?: Ownership;
+	/** Nearest station, e.g. "Itaewon Station, exit 3". */
+	station?: L;
 	/** Only for restaurant and mart; exactly one level. */
 	halal?: string;
 	/** Storage paths in the place-photos bucket (see lib/photos.ts). */
@@ -49,31 +86,60 @@ export type Place = {
 	community?: Community;
 };
 
+// Korean labels for musalla and prayer room are placeholders; Byungchan sets them as admin.
 export const categories: Category[] = [
 	{
 		id: "masjid",
 		label: { en: "Masjid", ko: "모스크" },
 		order: 1,
 		color: "#047857",
+		filterGroup: "prayer",
+		takesHalal: false,
 	},
 	{
 		id: "musalla",
-		label: { en: "Prayer room", ko: "기도실" },
+		label: { en: "Musalla", ko: "무살라" },
 		order: 2,
 		color: "#0d9488",
+		filterGroup: "prayer",
+		takesHalal: false,
+	},
+	{
+		// Multi-faith room (airport, mall, office): no qibla mark or wudu promised.
+		id: "prayer-room",
+		label: { en: "Prayer room", ko: "기도실" },
+		order: 3,
+		color: "#0369a1",
+		filterGroup: "prayer-room",
+		takesHalal: false,
 	},
 	{
 		id: "restaurant",
 		label: { en: "Halal restaurant", ko: "할랄 식당" },
-		order: 3,
+		order: 4,
 		color: "#ea580c",
+		filterGroup: "restaurant",
+		takesHalal: true,
 	},
 	{
 		id: "mart",
 		label: { en: "Halal mart", ko: "할랄 마트" },
-		order: 4,
+		order: 5,
 		color: "#7c3aed",
+		filterGroup: "mart",
+		takesHalal: true,
 	},
+];
+
+export const filterGroups: FilterGroup[] = [
+	{
+		id: "prayer",
+		label: { en: "Mosques & Musallas", ko: "모스크·무살라" },
+		order: 1,
+	},
+	{ id: "prayer-room", label: { en: "Prayer rooms", ko: "기도실" }, order: 2 },
+	{ id: "restaurant", label: { en: "Restaurants", ko: "식당" }, order: 3 },
+	{ id: "mart", label: { en: "Marts", ko: "마트" }, order: 4 },
 ];
 
 // Working defaults, to be confirmed with Byungchan.
@@ -211,6 +277,11 @@ function mk(
 }
 
 const v = (date: string, by: string) => ({ date, by });
+/** The same range on each of `ds` (sheet form: `mon-sun 05:00-22:00`). */
+const h = (ds: readonly Day[], from: string, to: string) =>
+	Object.fromEntries(ds.map((d) => [d, [[from, to]]])) as Partial<
+		Record<Day, TimeRange[]>
+	>;
 
 export const places: Place[] = [
 	// Masjids
@@ -222,14 +293,29 @@ export const places: Place[] = [
 		"itaewon",
 		{
 			phone: "+82 2 0000 0001",
-			hours: "05:00–22:00",
+			openingHours: h(days, "05:00", "22:00"),
+			hoursNote: {
+				en: "Open longer during Ramadan.",
+				ko: "라마단 기간에는 더 오래 엽니다.",
+			},
+			jumuah: ["13:00", "14:30"],
+			prayerTimes: { isha: "20:30" },
+			prayerTimesUpdated: "2026-12-01",
+			ownership: "waqf",
+			station: { en: "Itaewon Station, exit 3", ko: "이태원역 3번 출구" },
 			verified: v("2026-11-20", "Byungchan"),
 			accessNotes: {
 				en: "Main gate open all day. Women's entrance is on the left side.",
 				ko: "정문은 하루 종일 열려 있습니다. 여성 입구는 왼쪽입니다.",
 			},
 			community: {
-				offers: ["friday-khutbah-en", "classes-adults", "iftar", "womens-area"],
+				offers: [
+					"friday-khutbah-en",
+					"classes-adults",
+					"iftar",
+					"womens-area",
+					"quran-copies",
+				],
 				programs: [
 					{
 						en: "Saturday Quran class for kids, 10:00",
@@ -248,7 +334,10 @@ export const places: Place[] = [
 		"sasang",
 		{
 			phone: "+82 51 000 0002",
-			hours: "05:00–22:00",
+			openingHours: h(days, "05:00", "22:00"),
+			jumuah: ["13:15"],
+			ownership: "owned",
+			station: { en: "Sasang Station, exit 5", ko: "사상역 5번 출구" },
 			verified: v("2026-10-02", "Busan community"),
 			community: {
 				offers: ["traveller-stay"],
@@ -262,7 +351,7 @@ export const places: Place[] = [
 		"Guro Community Masjid",
 		"구로 커뮤니티 성원",
 		"guro",
-		{ hours: "Prayer times only" },
+		{ hoursNote: { en: "Prayer times only", ko: "예배 시간에만 개방" } },
 	),
 	mk(
 		"dongdaemun-masjid",
@@ -270,7 +359,10 @@ export const places: Place[] = [
 		"Dongdaemun Masjid",
 		undefined,
 		"dongdaemun",
-		{ verified: v("2026-06-11", "Seoul community"), hours: "05:00–21:30" },
+		{
+			verified: v("2026-06-11", "Seoul community"),
+			openingHours: h(days, "05:00", "21:30"),
+		},
 	),
 	mk(
 		"haeundae-masjid",
@@ -280,15 +372,15 @@ export const places: Place[] = [
 		"haeundae",
 		{ verified: v("2026-09-15", "Busan community") },
 	),
-	// Prayer rooms
+	// Multi-faith prayer rooms
 	mk(
 		"gimpo-terminal-room",
-		"musalla",
+		"prayer-room",
 		"Gimpo Terminal Prayer Room",
 		"김포 터미널 기도실",
 		"guro",
 		{
-			hours: "24 hours",
+			openingHours: "24h",
 			accessNotes: {
 				en: "Ask at the information desk to open the door.",
 				ko: "안내 데스크에 문의하면 문을 열어 줍니다.",
@@ -300,10 +392,11 @@ export const places: Place[] = [
 		"myeongdong-musalla",
 		"musalla",
 		"Myeongdong Mall Musalla",
-		"명동 몰 기도실",
+		"명동 몰 무살라",
 		"myeongdong",
 		{
-			hours: "10:00–21:00",
+			openingHours: h(days, "10:00", "21:00"),
+			station: { en: "Myeongdong Station, exit 6", ko: "명동역 6번 출구" },
 			accessNotes: {
 				en: "Door locked. Ask at the front desk, open 10:00–21:00. Code changes monthly.",
 				ko: "문이 잠겨 있습니다. 프런트에 문의하세요. 10:00–21:00.",
@@ -315,7 +408,7 @@ export const places: Place[] = [
 		"hongdae-musalla",
 		"musalla",
 		"Hongdae Guesthouse Musalla",
-		"홍대 게스트하우스 기도실",
+		"홍대 게스트하우스 무살라",
 		"hongdae",
 		{
 			verified: v("2026-04-02", "Seoul community"),
@@ -323,16 +416,17 @@ export const places: Place[] = [
 		},
 	),
 	mk(
-		"gangnam-office-musalla",
-		"musalla",
+		"gangnam-tower-prayer-room",
+		"prayer-room",
 		"Gangnam Tower Prayer Room",
 		"강남 타워 기도실",
 		"gangnam",
 		{
-			hours: "09:00–18:00",
+			openingHours: h(days.slice(0, 5), "09:00", "18:00"),
+			station: { en: "Gangnam Station, exit 11", ko: "강남역 11번 출구" },
 			accessNotes: {
-				en: "Weekdays only. Register at the lobby.",
-				ko: "평일만 이용 가능. 로비에서 등록하세요.",
+				en: "Register at the lobby.",
+				ko: "로비에서 등록하세요.",
 			},
 		},
 	),
@@ -340,9 +434,12 @@ export const places: Place[] = [
 		"nampo-musalla",
 		"musalla",
 		"Nampo Market Musalla",
-		"남포 시장 기도실",
+		"남포 시장 무살라",
 		"nampo",
-		{ hours: "09:00–20:00", verified: v("2026-10-21", "Busan community") },
+		{
+			openingHours: h(days, "09:00", "20:00"),
+			verified: v("2026-10-21", "Busan community"),
+		},
 	),
 	mk(
 		"seomyeon-musalla",
@@ -358,20 +455,27 @@ export const places: Place[] = [
 		},
 	),
 	mk(
-		"haeundae-beach-musalla",
-		"musalla",
+		"haeundae-beach-prayer-room",
+		"prayer-room",
 		"Haeundae Beach Prayer Room",
 		"해운대 해변 기도실",
 		"haeundae",
-		{ hours: "10:00–19:00", verified: v("2026-08-30", "Busan community") },
+		{
+			openingHours: h(days, "10:00", "19:00"),
+			verified: v("2026-08-30", "Busan community"),
+		},
 	),
 	mk(
 		"dongdaemun-musalla",
 		"musalla",
 		"Dongdaemun Shopping Musalla",
-		"동대문 쇼핑 기도실",
+		"동대문 쇼핑 무살라",
 		"dongdaemun",
-		{ hours: "10:00–23:00", verified: v("2026-11-10", "Seoul community") },
+		{
+			openingHours: h(days, "10:00", "23:00"),
+			jumuah: ["13:30"],
+			verified: v("2026-11-10", "Seoul community"),
+		},
 	),
 	// Restaurants
 	mk(
@@ -382,7 +486,12 @@ export const places: Place[] = [
 		"itaewon",
 		{
 			halal: "certified",
-			hours: "11:00–23:00",
+			openingHours: {
+				...h(["sun", "mon", "tue", "wed", "thu"], "11:00", "23:00"),
+				...h(["fri", "sat"], "11:00", "02:00"),
+			},
+			hoursNote: { en: "Kitchen closes 30 minutes earlier." },
+			station: { en: "Itaewon Station, exit 1", ko: "이태원역 1번 출구" },
 			phone: "+82 2 0000 0010",
 			verified: v("2026-11-18", "Byungchan"),
 		},
@@ -395,7 +504,7 @@ export const places: Place[] = [
 		"hannam",
 		{
 			halal: "certified",
-			hours: "11:30–22:00",
+			openingHours: h(days, "11:30", "22:00"),
 			verified: v("2026-11-01", "Byungchan"),
 		},
 	),
@@ -407,7 +516,7 @@ export const places: Place[] = [
 		"itaewon",
 		{
 			halal: "muslim-owned",
-			hours: "12:00–22:00",
+			openingHours: h(days, "12:00", "22:00"),
 			verified: v("2026-09-09", "Seoul community"),
 		},
 	),
@@ -417,7 +526,7 @@ export const places: Place[] = [
 		"Anatolia Kitchen",
 		"아나톨리아 키친",
 		"itaewon",
-		{ halal: "muslim-owned", hours: "11:00–22:30" },
+		{ halal: "muslim-owned", openingHours: h(days, "11:00", "22:30") },
 	),
 	mk(
 		"bombay-curry",
@@ -427,7 +536,7 @@ export const places: Place[] = [
 		"dongdaemun",
 		{
 			halal: "muslim-friendly",
-			hours: "11:00–21:00",
+			openingHours: h(days, "11:00", "21:00"),
 			verified: v("2026-07-14", "Seoul community"),
 		},
 	),
@@ -439,7 +548,7 @@ export const places: Place[] = [
 		"dongdaemun",
 		{
 			halal: "muslim-owned",
-			hours: "10:00–22:00",
+			openingHours: h(days, "10:00", "22:00"),
 			verified: v("2026-10-12", "Seoul community"),
 		},
 	),
@@ -449,7 +558,7 @@ export const places: Place[] = [
 		"Myeongdong Halal Noodles",
 		"명동 할랄 국수",
 		"myeongdong",
-		{ halal: "pork-free", hours: "10:30–21:00" },
+		{ halal: "pork-free", openingHours: h(days, "10:30", "21:00") },
 	),
 	mk(
 		"hongdae-falafel",
@@ -457,7 +566,7 @@ export const places: Place[] = [
 		"Hongdae Falafel Bar",
 		"홍대 팔라펠",
 		"hongdae",
-		{ halal: "self-declared", hours: "12:00–23:00" },
+		{ halal: "self-declared", openingHours: h(days, "12:00", "23:00") },
 	),
 	mk(
 		"gangnam-bbq",
@@ -467,7 +576,7 @@ export const places: Place[] = [
 		"gangnam",
 		{
 			halal: "certified",
-			hours: "17:00–23:00",
+			openingHours: h(days, "17:00", "23:00"),
 			verified: v("2026-11-25", "Byungchan"),
 		},
 	),
@@ -479,13 +588,13 @@ export const places: Place[] = [
 		"guro",
 		{
 			halal: "muslim-owned",
-			hours: "10:00–22:00",
+			openingHours: h(days, "10:00", "22:00"),
 			verified: v("2026-08-02", "Seoul community"),
 		},
 	),
 	mk("guro-pakistan", "restaurant", "Lahore Tikka", undefined, "guro", {
 		halal: "muslim-owned",
-		hours: "10:00–22:00",
+		openingHours: h(days, "10:00", "22:00"),
 	}),
 	mk(
 		"nampo-seafood",
@@ -495,7 +604,7 @@ export const places: Place[] = [
 		"nampo",
 		{
 			halal: "pork-free",
-			hours: "11:00–21:00",
+			openingHours: h(days, "11:00", "21:00"),
 			verified: v("2026-10-01", "Busan community"),
 		},
 	),
@@ -507,7 +616,7 @@ export const places: Place[] = [
 		"haeundae",
 		{
 			halal: "muslim-owned",
-			hours: "11:00–23:00",
+			openingHours: h(days, "11:00", "23:00"),
 			verified: v("2026-11-12", "Busan community"),
 		},
 	),
@@ -517,7 +626,7 @@ export const places: Place[] = [
 		"Seomyeon Spice Garden",
 		"서면 스파이스 가든",
 		"seomyeon",
-		{ halal: "muslim-friendly", hours: "11:00–22:00" },
+		{ halal: "muslim-friendly", openingHours: h(days, "11:00", "22:00") },
 	),
 	mk(
 		"sasang-halal-kitchen",
@@ -527,7 +636,7 @@ export const places: Place[] = [
 		"sasang",
 		{
 			halal: "certified",
-			hours: "10:00–21:00",
+			openingHours: h(days, "10:00", "21:00"),
 			verified: v("2026-09-28", "Busan community"),
 		},
 	),
@@ -537,7 +646,7 @@ export const places: Place[] = [
 		"Hannam Halal Cafe",
 		"한남 할랄 카페",
 		"hannam",
-		{ halal: "self-declared", hours: "09:00–20:00" },
+		{ halal: "self-declared", openingHours: h(days, "09:00", "20:00") },
 	),
 	mk(
 		"itaewon-pizza",
@@ -547,7 +656,7 @@ export const places: Place[] = [
 		"itaewon",
 		{
 			halal: "muslim-friendly",
-			hours: "12:00–23:00",
+			openingHours: h(days, "12:00", "23:00"),
 			verified: v("2026-05-20", "Seoul community"),
 		},
 	),
@@ -559,7 +668,7 @@ export const places: Place[] = [
 		"dongdaemun",
 		{
 			halal: "certified",
-			hours: "10:00–24:00",
+			openingHours: h(days, "10:00", "24:00"),
 			verified: v("2026-11-22", "Seoul community"),
 		},
 	),
@@ -572,7 +681,7 @@ export const places: Place[] = [
 		"itaewon",
 		{
 			halal: "muslim-owned",
-			hours: "09:00–22:00",
+			openingHours: h(days, "09:00", "22:00"),
 			verified: v("2026-11-15", "Byungchan"),
 		},
 	),
@@ -584,7 +693,7 @@ export const places: Place[] = [
 		"dongdaemun",
 		{
 			halal: "muslim-owned",
-			hours: "09:00–21:00",
+			openingHours: h(days, "09:00", "21:00"),
 			verified: v("2026-10-29", "Seoul community"),
 		},
 	),
@@ -594,7 +703,7 @@ export const places: Place[] = [
 		"Guro Global Mart",
 		"구로 글로벌 마트",
 		"guro",
-		{ halal: "muslim-friendly", hours: "09:00–22:00" },
+		{ halal: "muslim-friendly", openingHours: h(days, "09:00", "22:00") },
 	),
 	mk(
 		"hongdae-meat",
@@ -604,7 +713,7 @@ export const places: Place[] = [
 		"hongdae",
 		{
 			halal: "certified",
-			hours: "10:00–20:00",
+			openingHours: h(days, "10:00", "20:00"),
 			verified: v("2026-11-03", "Seoul community"),
 		},
 	),
@@ -614,7 +723,7 @@ export const places: Place[] = [
 		"Gangnam Halal Grocer",
 		"강남 할랄 식료품",
 		"gangnam",
-		{ halal: "self-declared", hours: "10:00–21:00" },
+		{ halal: "self-declared", openingHours: h(days, "10:00", "21:00") },
 	),
 	mk(
 		"sasang-halal-mart",
@@ -624,7 +733,7 @@ export const places: Place[] = [
 		"sasang",
 		{
 			halal: "muslim-owned",
-			hours: "09:00–21:00",
+			openingHours: h(days, "09:00", "21:00"),
 			verified: v("2026-09-18", "Busan community"),
 		},
 	),
@@ -634,7 +743,7 @@ export const places: Place[] = [
 		"Nampo Spice Mart",
 		"남포 향신료 마트",
 		"nampo",
-		{ halal: "muslim-friendly", hours: "09:30–20:00" },
+		{ halal: "muslim-friendly", openingHours: h(days, "09:30", "20:00") },
 	),
 	mk(
 		"haeundae-mart",
@@ -644,7 +753,7 @@ export const places: Place[] = [
 		"haeundae",
 		{
 			halal: "pork-free",
-			hours: "10:00–21:00",
+			openingHours: h(days, "10:00", "21:00"),
 			verified: v("2026-08-11", "Busan community"),
 		},
 	),
@@ -656,7 +765,7 @@ export const places: Place[] = [
 		"seomyeon",
 		{
 			halal: "muslim-owned",
-			hours: "09:00–22:00",
+			openingHours: h(days, "09:00", "22:00"),
 			verified: v("2026-11-08", "Busan community"),
 		},
 	),
