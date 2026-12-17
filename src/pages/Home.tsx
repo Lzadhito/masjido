@@ -9,7 +9,7 @@ import {
 	Show,
 } from "solid-js";
 import { groupIcon, Icon } from "#/components/Icon";
-import PlaceCard from "#/components/PlaceCard";
+import PlaceSheet from "#/components/PlaceSheet";
 import TabBar from "#/components/TabBar";
 import { categories, filterGroups, places } from "#/data/places";
 import { filterPlaces } from "#/lib/filter";
@@ -30,6 +30,9 @@ export default function Home() {
 	const [group, setGroup] = createSignal<string | undefined>(undefined);
 	const [q, setQ] = createSignal("");
 	const [selected, setSelected] = createSignal<string | undefined>(undefined);
+	// Height of the sheet's peek and whether it is fully open, so the map controls follow it.
+	const [peekH, setPeekH] = createSignal(0);
+	const [sheetOpen, setSheetOpen] = createSignal(false);
 	const [now, setNow] = createSignal(new Date());
 	const [focus, setFocus] = createSignal<
 		{ lat: number; lng: number; pin?: boolean } | undefined
@@ -168,7 +171,13 @@ export default function Home() {
 			</div>
 
 			{/* Bottom: qibla, next prayer, locate, place card */}
-			<div class="pointer-events-none absolute inset-x-0 bottom-[60px] z-20 flex flex-col *:pointer-events-auto">
+			<div
+				class={[
+					"pointer-events-none absolute inset-x-0 z-20 flex flex-col transition-opacity *:pointer-events-auto",
+					sheetOpen() && "invisible opacity-0",
+				]}
+				style={{ bottom: `${60 + (current() ? peekH() : 0)}px` }}
+			>
 				<div class="pointer-events-none! flex items-end justify-between px-3 pb-3 *:pointer-events-auto">
 					<div class="relative grid size-[88px] place-items-center rounded-full border border-stone-200 bg-white/95 shadow-md">
 						<span class="absolute top-1 text-[10px] font-bold text-stone-500">
@@ -226,15 +235,17 @@ export default function Home() {
 						{locState() === "denied" ? t("locDenied") : t("locUnavailable")}
 					</p>
 				</Show>
-				<Show when={current()}>
-					{(p) => (
-						<div class="rounded-t-2xl bg-white px-4 pt-2 pb-4 shadow-[0_-4px_16px_rgba(0,0,0,0.08)]">
-							<div class="mx-auto mb-3 h-1 w-10 rounded-full bg-stone-300" />
-							<PlaceCard place={p()} />
-						</div>
-					)}
-				</Show>
 			</div>
+
+			<Show when={current()}>
+				{(p) => (
+					<PlaceSheet
+						place={p()}
+						onPeekHeight={setPeekH}
+						onExpandedChange={setSheetOpen}
+					/>
+				)}
+			</Show>
 
 			<TabBar />
 		</main>
