@@ -36,7 +36,7 @@ Decisions from Dito, 17 Dec 2026: the app is called Masjido; no visitor login be
 
 One migration: add columns and the category row, copy `hours` into `hours_note.en`, drop `hours`. Regenerate `seed.sql`. Nothing live depends on `hours` yet.
 
-## Open Questions
+## Resolved Questions
 
-- Are manual times adhan times or iqamah (congregation) times? Default: show them as "the masjid's times" without naming which.
-- Korean label for musalla: "무살라" or keep "기도실" for musalla and use "다종교 기도실" for prayer-room? Ask Byungchan.
+- Manual prayer times (Dito, 17 Dec): calculation by Masjido is the default; a masjid's own times are an occasional override. They are shown as "the masjid's times" without naming adhan or iqamah.
+- Korean labels for musalla and prayer room: Byungchan decides as admin. Labels are data rows, so he can change them in the admin screen without a code change; the migration ships with "무살라" and "기도실" as placeholders.
