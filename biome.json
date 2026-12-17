@@ -1,0 +1,15 @@
+{
+	"files": {
+		"includes": [
+			"src/**",
+			"scripts/**",
+			"vite.config.ts",
+			"index.html",
+			"!src/styles.css"
+		]
+	},
+	"formatter": { "enabled": true, "indentStyle": "tab" },
+	"assist": { "actions": { "source": { "organizeImports": "on" } } },
+	"linter": { "enabled": true },
+	"javascript": { "formatter": { "quoteStyle": "double" } }
+}
