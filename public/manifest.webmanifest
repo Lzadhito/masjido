@@ -1,6 +1,6 @@
 {
-	"name": "Halal Map",
-	"short_name": "Halal Map",
+	"name": "Masjido",
+	"short_name": "Masjido",
 	"description": "Prayer spaces and halal places in Korea",
 	"start_url": "/",
 	"scope": "/",

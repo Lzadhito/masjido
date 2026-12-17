@@ -310,6 +310,8 @@ export const places: Place[] = [
 			},
 			community: {
 				offers: [
+					"wudu",
+					"parking",
 					"friday-khutbah-en",
 					"classes-adults",
 					"iftar",
@@ -772,3 +774,61 @@ export const places: Place[] = [
 ];
 
 export const getPlace = (id: string) => places.find((p) => p.id === id);
+
+// Mirrors the offers rows in supabase/migrations (sample app reads these until the database is wired).
+export const offers: Offer[] = [
+	{
+		id: "traveller-stay",
+		label: { en: "Traveller stay", ko: "여행자 숙박" },
+		order: 1,
+		categories: ["masjid"],
+	},
+	{
+		id: "womens-area",
+		label: { en: "Women's prayer area", ko: "여성 기도 공간" },
+		order: 2,
+		categories: ["masjid", "musalla"],
+	},
+	{
+		id: "wudu",
+		label: { en: "Wudu facilities", ko: "우두(세정) 시설" },
+		order: 3,
+		categories: ["masjid", "musalla"],
+	},
+	{
+		id: "classes-kids",
+		label: { en: "Classes for kids", ko: "어린이 수업" },
+		order: 4,
+		categories: ["masjid"],
+	},
+	{
+		id: "classes-adults",
+		label: { en: "Classes for adults", ko: "성인 수업" },
+		order: 5,
+		categories: ["masjid"],
+	},
+	{
+		id: "friday-khutbah-en",
+		label: { en: "Friday khutbah in English", ko: "영어 금요 설교" },
+		order: 6,
+		categories: ["masjid"],
+	},
+	{
+		id: "parking",
+		label: { en: "Parking", ko: "주차" },
+		order: 7,
+		categories: ["masjid", "musalla"],
+	},
+	{
+		id: "iftar",
+		label: { en: "Iftar", ko: "이프타르" },
+		order: 8,
+		categories: ["masjid"],
+	},
+	{
+		id: "quran-copies",
+		label: { en: "Qur'an available", ko: "꾸란 비치" },
+		order: 9,
+		categories: ["masjid", "musalla"],
+	},
+];
