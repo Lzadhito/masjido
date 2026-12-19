@@ -1,27 +1,38 @@
-import { LngLatBounds, Map as MapGL, Marker, setWorkerUrl } from "maplibre-gl";
+import { Map as MapGL, Marker, setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
-import { createSignal, onSettled, Show } from "solid-js";
-import { categories, places } from "#/data/places";
-import { ui } from "#/lib/i18n";
+import { createEffect, createSignal, onSettled, Show } from "solid-js";
+import { categories, type Place } from "#/data/places";
+import type { Point } from "#/lib/geo";
 import { pinEl } from "#/lib/pin";
+import { t } from "#/lib/prefs";
 import "maplibre-gl/dist/maplibre-gl.css";
 
 // MapLibre 6 cannot find its worker inside a bundle without this.
 setWorkerUrl(workerUrl);
 
-export default function PlaceMap() {
+export const MAP_STYLE = "https://tiles.openfreemap.org/styles/liberty";
+
+export default function PlaceMap(props: {
+	places: Place[];
+	selected?: string;
+	onSelect: (id: string) => void;
+	/** Fly here when it changes (the visitor's location, or a search result). */
+	focus?: Point;
+}) {
 	let box!: HTMLDivElement;
+	let map: MapGL | undefined;
+	let markers: Marker[] = [];
 	const [failed, setFailed] = createSignal(false);
+	const [ready, setReady] = createSignal(false);
 
 	// Creating the map throws without WebGL; the Errored boundary around this component shows the message.
 	onSettled(() => {
-		const bounds = new LngLatBounds();
-		for (const p of places) bounds.extend([p.lng, p.lat]);
-		const map = new MapGL({
+		map = new MapGL({
 			container: box,
-			style: "https://tiles.openfreemap.org/styles/liberty",
-			bounds,
-			fitBoundsOptions: { padding: 40 },
+			style: MAP_STYLE,
+			center: [126.99, 37.54],
+			zoom: 12.5,
+			attributionControl: { compact: true },
 		});
 		let loaded = false;
 		map.on("load", () => {
@@ -32,25 +43,52 @@ export default function PlaceMap() {
 		map.on("error", () => {
 			if (!loaded) setFailed(true);
 		});
-		for (const p of places) {
-			new Marker({ element: pinEl(p, false, categories) })
-				.setLngLat([p.lng, p.lat])
-				.addTo(map);
-		}
-		return () => map.remove();
+		setReady(true);
+		return () => map?.remove();
 	});
+
+	createEffect(
+		() => [ready(), props.places, props.selected] as const,
+		([isReady, list, sel]) => {
+			const m = map;
+			if (!isReady || !m) return;
+			for (const m of markers) m.remove();
+			markers = list.map((p) => {
+				const el = pinEl(p, p.id === sel, categories);
+				el.addEventListener("click", (e) => {
+					e.stopPropagation();
+					props.onSelect(p.id);
+				});
+				return new Marker({ element: el, anchor: "bottom" })
+					.setLngLat([p.lng, p.lat])
+					.addTo(m);
+			});
+		},
+	);
+
+	createEffect(
+		() => [ready(), props.focus?.lat, props.focus?.lng] as const,
+		([isReady, lat, lng]) => {
+			if (isReady && map && lat !== undefined && lng !== undefined)
+				map.easeTo({
+					center: [lng, lat],
+					zoom: Math.max(map.getZoom(), 13),
+					offset: [0, -80],
+				});
+		},
+	);
 
 	return (
 		<>
+			{/* MapLibre makes its container position: relative, so it gets a wrapper to fill. */}
+			<div class="absolute inset-0 bg-stone-200">
+				<div ref={(el) => (box = el)} class="h-full w-full" />
+			</div>
 			<Show when={failed()}>
-				<p class="p-4">{ui.en.mapUnavailable}</p>
+				<p class="absolute inset-x-4 top-36 z-10 rounded-lg bg-white/90 p-2 text-center text-xs text-stone-600">
+					{t("mapUnavailable")}
+				</p>
 			</Show>
-			<div
-				ref={(el) => {
-					box = el;
-				}}
-				class="h-[50vh]"
-			/>
 		</>
 	);
 }

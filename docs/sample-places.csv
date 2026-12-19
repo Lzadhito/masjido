@@ -1,5 +1,6 @@
-id,category,name_en,name_ko,area_en,area_ko,address_en,address_ko,region,lat,lng,phone,hours,halal,access_notes_en
-demo-masjid-1,masjid,Demo Masjid One,데모 모스크 1,"Itaewon, Seoul",서울 이태원,1 Demo-ro Yongsan-gu,서울 용산구 데모로 1,seoul,37.5342,126.9948,02-0000-0001,05:00-22:00,,Side door open at prayer times
-demo-musalla-1,musalla,Demo Station Prayer Room,데모역 기도실,"Gangnam, Seoul",서울 강남,2 Demo-ro Gangnam-gu,서울 강남구 데모로 2,seoul,37.4979,127.0276,,09:00-18:00,,Ask at the information desk
-demo-restaurant-1,restaurant,Demo Halal Kitchen,데모 할랄 키친,"Hongdae, Seoul",서울 홍대,3 Demo-ro Mapo-gu,서울 마포구 데모로 3,seoul,37.5563,126.9236,02-0000-0003,11:00-22:00,muslim-owned,
-demo-mart-1,mart,Demo Halal Mart,데모 할랄 마트,"Busan",부산,4 Demo-ro Busan,부산 데모로 4,busan,35.1796,129.0756,,10:00-20:00,certified,
+id,category,name_en,name_ko,area_en,area_ko,address_en,address_ko,region,lat,lng,phone,hours,hours_note_en,jumuah,ownership,station_en,station_ko,halal,access_notes_en
+demo-masjid-1,masjid,Demo Masjid One,데모 모스크 1,"Itaewon, Seoul",서울 이태원,1 Demo-ro Yongsan-gu,서울 용산구 데모로 1,seoul,37.5342,126.9948,02-0000-0001,mon-sun 05:00-22:00,Open longer during Ramadan,"13:00, 14:30",waqf,"Itaewon Station, exit 3",이태원역 3번 출구,,Side door open at prayer times
+demo-musalla-1,musalla,Demo Mall Musalla,데모 몰 무살라,"Myeongdong, Seoul",서울 명동,2 Demo-ro Jung-gu,서울 중구 데모로 2,seoul,37.5636,126.9822,,mon-sun 10:00-21:00,,13:30,,"Myeongdong Station, exit 6",명동역 6번 출구,,Ask at the front desk for the door code
+demo-prayer-room-1,prayer-room,Demo Station Prayer Room,데모역 기도실,"Gangnam, Seoul",서울 강남,3 Demo-ro Gangnam-gu,서울 강남구 데모로 3,seoul,37.4979,127.0276,,24h,,,,"Gangnam Station, exit 11",강남역 11번 출구,,Ask at the information desk
+demo-restaurant-1,restaurant,Demo Halal Kitchen,데모 할랄 키친,"Hongdae, Seoul",서울 홍대,4 Demo-ro Mapo-gu,서울 마포구 데모로 4,seoul,37.5563,126.9236,02-0000-0003,sun-thu 11:00-22:00; fri-sat 11:00-02:00,Closed on Chuseok,,,,,muslim-owned,
+demo-mart-1,mart,Demo Halal Mart,데모 할랄 마트,"Busan",부산,5 Demo-ro Busan,부산 데모로 5,busan,35.1796,129.0756,,mon-sat 10:00-20:00,,,,,,certified,

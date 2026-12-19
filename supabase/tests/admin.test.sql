@@ -22,7 +22,7 @@ select throws_ok($$insert into public.places (id, category_id, region_id, name, 
 select lives_ok($$insert into public.places (id, category_id, region_id, name, area, address, lat, lng, published, pending)
   values ('m-new', 'masjid', 'seoul', '{"en":"M"}', '{"en":"M"}', '{"en":"M"}', 37.5, 127, false, true)$$, 'moderator creates a pending hidden place');
 select is((select count(*)::int from public.places where id = 'm-new'), 1, 'creator is linked and can see it');
-select lives_ok($$update public.places set hours = '10:00' where id = 'm-new'$$, 'moderator edits own new place');
+select lives_ok($$update public.places set phone = '10:00' where id = 'm-new'$$, 'moderator edits own new place');
 select throws_ok($$update public.places set published = true, pending = false where id = 'm-new'$$, 'P0001', 'only admins can hide, show or approve places', 'moderator cannot approve');
 select throws_ok($$update public.places set published = false where id = 'seoul-central-masjid'$$, 'P0001', 'only admins can hide, show or approve places', 'moderator cannot hide');
 select throws_ok($$insert into public.staff_invites (email, role) values ('x@test.local', 'admin')$$, '42501', null, 'moderator cannot invite');

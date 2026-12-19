@@ -1,4 +1,5 @@
-import type { Place } from "#/data/places";
+import type { Ownership, Place } from "#/data/places";
+import { hoursFormatError, parseHours } from "./hours";
 import { validate } from "./validate";
 
 export type ImportResult = { places: Place[]; errors: string[] };
@@ -45,6 +46,15 @@ export function importPlaces(csv: string): ImportResult {
 			.replace(/^-|-$/g, "");
 		const date = r.verified_date;
 		const by = r.verified_by;
+		let openingHours: Place["openingHours"];
+		let hoursBad = false;
+		try {
+			openingHours = r.hours ? parseHours(r.hours) : undefined;
+		} catch {
+			hoursBad = true;
+		}
+		const opt = (k: string) =>
+			r[`${k}_en`] || r[`${k}_ko`] ? l(k) : undefined;
 		const p: Place = {
 			id: r.id || slug,
 			category: r.category,
@@ -57,12 +67,20 @@ export function importPlaces(csv: string): ImportResult {
 			lat: r.lat ? Number(r.lat) : Number.NaN,
 			lng: r.lng ? Number(r.lng) : Number.NaN,
 			phone: r.phone || undefined,
-			hours: r.hours || undefined,
+			openingHours,
+			hoursNote: opt("hours_note"),
+			// "13:00, 14:30" or "13:00 14:30": one time per khutbah.
+			jumuah: r.jumuah ? r.jumuah.split(/[\s,]+/).filter(Boolean) : undefined,
+			ownership: (r.ownership?.toLowerCase() || undefined) as
+				| Ownership
+				| undefined,
+			station: opt("station"),
 			halal: r.halal || undefined,
 			accessNotes: r.access_notes_en ? { en: r.access_notes_en } : undefined,
 			verified: date && by ? { date, by } : undefined,
 		};
 		const e = validate(p);
+		if (hoursBad) e.hours = hoursFormatError;
 		if (date || by) {
 			const t = new Date(`${date}T00:00:00Z`);
 			if (!by || Number.isNaN(+t) || t.toISOString().slice(0, 10) !== date)
