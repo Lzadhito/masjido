@@ -9,12 +9,11 @@ import {
 	Show,
 } from "solid-js";
 import { groupIcon, Icon } from "#/components/Icon";
-import PlaceCard from "#/components/PlaceCard";
+import PlaceSheet from "#/components/PlaceSheet";
 import TabBar from "#/components/TabBar";
 import { categories, filterGroups, places } from "#/data/places";
 import { filterPlaces } from "#/lib/filter";
 import { chips } from "#/lib/filterGroups";
-import { nearest } from "#/lib/geo";
 import {
 	calcPrayerTimes,
 	compassPoint,
@@ -31,9 +30,12 @@ export default function Home() {
 	const [group, setGroup] = createSignal<string | undefined>(undefined);
 	const [q, setQ] = createSignal("");
 	const [selected, setSelected] = createSignal<string | undefined>(undefined);
+	// Height of the sheet's peek and whether it is fully open, so the map controls follow it.
+	const [peekH, setPeekH] = createSignal(0);
+	const [sheetOpen, setSheetOpen] = createSignal(false);
 	const [now, setNow] = createSignal(new Date());
 	const [focus, setFocus] = createSignal<
-		{ lat: number; lng: number } | undefined
+		{ lat: number; lng: number; pin?: boolean } | undefined
 	>(undefined);
 
 	onSettled(() => {
@@ -50,14 +52,10 @@ export default function Home() {
 			: [],
 	);
 	const from = () => here() ?? SEOUL;
-	// With nothing tapped, show the nearest place in the chosen chip (a masjid by default: the hub).
+	// Nothing is selected until a pin or search result is tapped, so the place card starts closed.
 	const current = createMemo(() => {
 		const id = selected();
-		const picked = id && visible().find((p) => p.id === id);
-		if (picked) return picked;
-		const list = visible();
-		const prefer = cats() ?? ["masjid"];
-		return nearest(list, from(), prefer)?.place ?? list[0];
+		return id ? visible().find((p) => p.id === id) : undefined;
 	});
 	const times = createMemo(() => calcPrayerTimes(now(), from()));
 	const next = createMemo(() => nextPrayer(times(), now()));
@@ -68,7 +66,7 @@ export default function Home() {
 		setQ("");
 		setGroup(undefined);
 		setSelected(id);
-		if (p) setFocus({ lat: p.lat, lng: p.lng });
+		if (p) setFocus({ lat: p.lat, lng: p.lng, pin: true });
 	};
 
 	return (
@@ -86,6 +84,7 @@ export default function Home() {
 							places={visible()}
 							selected={current()?.id}
 							onSelect={setSelected}
+							onClear={() => setSelected(undefined)}
 							focus={focus() ?? here()}
 						/>
 					</Loading>
@@ -93,7 +92,8 @@ export default function Home() {
 			</div>
 
 			{/* Search and chips */}
-			<div class="absolute inset-x-0 top-0 z-20 p-3 pt-[calc(0.75rem+env(safe-area-inset-top))]">
+			{/* The overlays let taps through to the map, except on their own controls. */}
+			<div class="pointer-events-none absolute inset-x-0 top-0 z-20 p-3 pt-[calc(0.75rem+env(safe-area-inset-top))] *:pointer-events-auto">
 				<label class="flex items-center gap-2 rounded-xl border border-stone-200 bg-white px-3 py-2.5 shadow-sm">
 					<span class="text-stone-500">
 						<Icon name="search" size={18} />
@@ -131,7 +131,7 @@ export default function Home() {
 						{t("empty")}
 					</p>
 				</Show>
-				<div class="mt-2 flex flex-wrap gap-1.5">
+				<div class="pointer-events-none! mt-2 flex flex-wrap gap-1.5 *:pointer-events-auto">
 					<button
 						type="button"
 						class={[
@@ -171,8 +171,14 @@ export default function Home() {
 			</div>
 
 			{/* Bottom: qibla, next prayer, locate, place card */}
-			<div class="absolute inset-x-0 bottom-[60px] z-20 flex flex-col">
-				<div class="flex items-end justify-between px-3 pb-3">
+			<div
+				class={[
+					"pointer-events-none absolute inset-x-0 z-20 flex flex-col transition-opacity *:pointer-events-auto",
+					sheetOpen() && "invisible opacity-0",
+				]}
+				style={{ bottom: `${60 + (current() ? peekH() : 0)}px` }}
+			>
+				<div class="pointer-events-none! flex items-end justify-between px-3 pb-3 *:pointer-events-auto">
 					<div class="relative grid size-[88px] place-items-center rounded-full border border-stone-200 bg-white/95 shadow-md">
 						<span class="absolute top-1 text-[10px] font-bold text-stone-500">
 							N
@@ -229,15 +235,17 @@ export default function Home() {
 						{locState() === "denied" ? t("locDenied") : t("locUnavailable")}
 					</p>
 				</Show>
-				<Show when={current()}>
-					{(p) => (
-						<div class="rounded-t-2xl bg-white px-4 pt-2 pb-4 shadow-[0_-4px_16px_rgba(0,0,0,0.08)]">
-							<div class="mx-auto mb-3 h-1 w-10 rounded-full bg-stone-300" />
-							<PlaceCard place={p()} />
-						</div>
-					)}
-				</Show>
 			</div>
+
+			<Show when={current()}>
+				{(p) => (
+					<PlaceSheet
+						place={p()}
+						onPeekHeight={setPeekH}
+						onExpandedChange={setSheetOpen}
+					/>
+				)}
+			</Show>
 
 			<TabBar />
 		</main>

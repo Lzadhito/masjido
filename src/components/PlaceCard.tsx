@@ -121,6 +121,8 @@ export function Thumb(props: { place: Place; class?: string }) {
 export default function PlaceCard(props: {
 	place: Place;
 	onShare?: () => void;
+	/** Replaces the Details link, e.g. to expand the Explore sheet in place. */
+	onDetails?: () => void;
 	thumb?: boolean;
 	koAddress?: boolean;
 }) {
@@ -175,13 +177,27 @@ export default function PlaceCard(props: {
 				<Show
 					when={props.onShare}
 					fallback={
-						<a
-							href={`/places/${props.place.id}`}
-							class="flex flex-1 items-center justify-center gap-2 rounded-xl border border-stone-300 px-3 py-2.5 font-semibold text-stone-800"
+						<Show
+							when={props.onDetails}
+							fallback={
+								<a
+									href={`/places/${props.place.id}`}
+									class="flex flex-1 items-center justify-center gap-2 rounded-xl border border-stone-300 px-3 py-2.5 font-semibold text-stone-800"
+								>
+									<Icon name="doc" size={18} />
+									{t("details")}
+								</a>
+							}
 						>
-							<Icon name="doc" size={18} />
-							{t("details")}
-						</a>
+							<button
+								type="button"
+								onClick={() => props.onDetails?.()}
+								class="flex flex-1 items-center justify-center gap-2 rounded-xl border border-stone-300 px-3 py-2.5 font-semibold text-stone-800"
+							>
+								<Icon name="doc" size={18} />
+								{t("details")}
+							</button>
+						</Show>
 					}
 				>
 					<button

@@ -10,14 +10,19 @@ import "maplibre-gl/dist/maplibre-gl.css";
 // MapLibre 6 cannot find its worker inside a bundle without this.
 setWorkerUrl(workerUrl);
 
+/** How close a tapped pin zooms to: street level, where nearby pins separate. */
+const PIN_ZOOM = 15.5;
+
 export const MAP_STYLE = "https://tiles.openfreemap.org/styles/liberty";
 
 export default function PlaceMap(props: {
 	places: Place[];
 	selected?: string;
 	onSelect: (id: string) => void;
+	/** A tap on the map itself, away from any pin. */
+	onClear?: () => void;
 	/** Fly here when it changes (the visitor's location, or a search result). */
-	focus?: Point;
+	focus?: Point & { pin?: boolean };
 }) {
 	let box!: HTMLDivElement;
 	let map: MapGL | undefined;
@@ -43,6 +48,8 @@ export default function PlaceMap(props: {
 		map.on("error", () => {
 			if (!loaded) setFailed(true);
 		});
+		// Marker clicks stop at the pin element, so this only fires for the map itself.
+		map.on("click", () => props.onClear?.());
 		setReady(true);
 		return () => map?.remove();
 	});
@@ -58,6 +65,12 @@ export default function PlaceMap(props: {
 				el.addEventListener("click", (e) => {
 					e.stopPropagation();
 					props.onSelect(p.id);
+					// Zoom in on the tapped pin, a little above centre so the place card doesn't cover it.
+					m.easeTo({
+						center: [p.lng, p.lat],
+						zoom: Math.max(m.getZoom(), PIN_ZOOM),
+						offset: [0, -100],
+					});
 				});
 				return new Marker({ element: el, anchor: "bottom" })
 					.setLngLat([p.lng, p.lat])
@@ -67,13 +80,14 @@ export default function PlaceMap(props: {
 	);
 
 	createEffect(
-		() => [ready(), props.focus?.lat, props.focus?.lng] as const,
-		([isReady, lat, lng]) => {
+		() =>
+			[ready(), props.focus?.lat, props.focus?.lng, props.focus?.pin] as const,
+		([isReady, lat, lng, pin]) => {
 			if (isReady && map && lat !== undefined && lng !== undefined)
 				map.easeTo({
 					center: [lng, lat],
-					zoom: Math.max(map.getZoom(), 13),
-					offset: [0, -80],
+					zoom: Math.max(map.getZoom(), pin ? PIN_ZOOM : 13),
+					offset: [0, -100],
 				});
 		},
 	);
